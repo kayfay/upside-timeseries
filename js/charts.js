@@ -15,54 +15,92 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     const labels = data.map(d => d.date);
-    const values = data.map(d => d.value);
+    const values = data.map(d => Number(d.value) || 0);
+    const meanVal = values.reduce((a, b) => a + b, 0) / (values.length || 1);
+    const peakVal = Math.max(...values);
+    const lowVal = Math.min(...values);
 
-    // 1. Trajectory Chart
+    // Chart.js Default Font (operational-light WCAG 2.1 AA ink)
+    Chart.defaults.font.family = "'Inter', system-ui, -apple-system, sans-serif";
+    Chart.defaults.color = '#475569';
+
+    // 1. Trajectory Chart (viz-design-engine: truthful line without truncated filled area, mean benchmark, visible X axis)
     const ctx1 = document.getElementById('chart-trajectory');
     if (ctx1) {
         new Chart(ctx1, {
             type: 'line',
             data: {
                 labels: labels,
-                datasets: [{
-                    label: 'Weekly Sales',
-                    data: values,
-                    borderColor: '#2563EB',
-                    backgroundColor: 'rgba(37, 99, 235, 0.05)',
-                    borderWidth: 2,
-                    pointRadius: 0,
-                    pointHoverRadius: 4,
-                    fill: true,
-                    tension: 0.4
-                }]
+                datasets: [
+                    {
+                        label: 'Weekly Sales',
+                        data: values,
+                        borderColor: '#0072B2',
+                        backgroundColor: 'transparent',
+                        borderWidth: 2.5,
+                        pointRadius: values.map(v => (v === peakVal || v === lowVal ? 4 : 0)),
+                        pointBackgroundColor: values.map(v => (v === peakVal ? '#008560' : v === lowVal ? '#D55E00' : '#0072B2')),
+                        pointHoverRadius: 5,
+                        fill: false,
+                        tension: 0.25
+                    },
+                    {
+                        label: `Period Average ($${Math.round(meanVal / 1000)}k)`,
+                        data: values.map(() => meanVal),
+                        borderColor: '#B45309',
+                        borderWidth: 1.5,
+                        borderDash: [5, 4],
+                        pointRadius: 0,
+                        fill: false
+                    }
+                ]
             },
             options: {
                 responsive: true,
                 maintainAspectRatio: true,
-                aspectRatio: 1.5,
+                aspectRatio: 1.6,
                 interaction: {
                     mode: 'index',
                     intersect: false,
                 },
                 plugins: {
-                    legend: { display: false },
+                    legend: {
+                        display: true,
+                        position: 'top',
+                        align: 'end',
+                        labels: {
+                            boxWidth: 12,
+                            color: '#334155',
+                            font: { size: 11, weight: '600' }
+                        }
+                    },
                     tooltip: {
                         callbacks: {
-                            label: (ctx) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(ctx.raw)
+                            label: (ctx) => `${ctx.dataset.label}: ${new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(ctx.raw)}`
                         }
                     }
                 },
                 scales: {
                     x: {
-                        display: false
+                        display: true,
+                        grid: { display: false },
+                        border: { color: '#CBD5E1' },
+                        ticks: {
+                            maxTicksLimit: 6,
+                            maxRotation: 0,
+                            color: '#475569',
+                            font: { size: 10 }
+                        }
                     },
                     y: {
                         beginAtZero: false,
+                        border: { display: false },
                         ticks: {
-                            callback: (val) => '$' + (val / 1000) + 'k'
+                            color: '#475569',
+                            callback: (val) => '$' + Math.round(val / 1000) + 'k'
                         },
                         grid: {
-                            color: '#F3F4F6'
+                            color: '#E2E8F0'
                         }
                     }
                 }
@@ -72,8 +110,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // 2. Decomposition Chart
     // Since we don't have the decomposed components in the JSON, we retain the scientific image.
-    // This function hides the canvas and shows the fallback div for the decomposition chart specifically.
-    const ctx2 = document.getElementById('chart-trajectory');
     const decompCanvas = document.getElementById('chart-decomposition');
     if (decompCanvas) {
         decompCanvas.style.display = 'none';
@@ -82,10 +118,6 @@ document.addEventListener('DOMContentLoaded', () => {
             fallback.style.display = 'block';
         }
     }
-
-    // Chart.js Default Font
-    Chart.defaults.font.family = "'Inter', system-ui, -apple-system, sans-serif";
-    Chart.defaults.color = '#6B7280';
 });
 
 function showFallbacks() {
